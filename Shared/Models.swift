@@ -6,9 +6,24 @@ public enum AppConfig {
     public static let serverURLKey = "cuktech_server_url"
     public static let apiKeyStorageKey = "cuktech_api_key"
 
+    public static var bundledDefaultURL: String {
+        if let v = Bundle.main.object(forInfoDictionaryKey: "CuktechDefaultURL") as? String {
+            let trimmed = v.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { return trimmed }
+        }
+        return defaultServerURL
+    }
+
+    public static var bundledDefaultKey: String {
+        if let v = Bundle.main.object(forInfoDictionaryKey: "CuktechDefaultKey") as? String {
+            return v.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return ""
+    }
+
     public static func normalizedURL(_ raw: String) -> String {
         var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { return defaultServerURL }
+        if trimmed.isEmpty { return bundledDefaultURL }
         if !trimmed.hasPrefix("http://") && !trimmed.hasPrefix("https://") {
             trimmed = "http://" + trimmed
         }
@@ -59,26 +74,56 @@ public enum AppConfig {
         return "\(parsed.baseURL)?key=\(parsed.apiKey)"
     }
 
+    public static func resolveEffectiveEndpoint(overrideURL: String = "", overrideKey: String = "") -> (baseURL: String, apiKey: String) {
+        let trimmedOverrideURL = overrideURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedOverrideKey = overrideKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedOverrideURL.isEmpty {
+            return parseEndpoint(
+                trimmedOverrideURL,
+                fallbackKey: trimmedOverrideKey.isEmpty ? savedAPIKey : trimmedOverrideKey
+            )
+        }
+        return parseEndpoint(savedServerURL, fallbackKey: trimmedOverrideKey.isEmpty ? savedAPIKey : trimmedOverrideKey)
+    }
+
+    public static func syncToSharedKeychain() {
+        _ = SharedKeychain.set(savedServerURL, forKey: serverURLKey)
+        _ = SharedKeychain.set(savedAPIKey, forKey: apiKeyStorageKey)
+    }
+
     public static var savedServerURL: String {
         get {
-            let stored = UserDefaults.standard.string(forKey: serverURLKey) ?? ""
-            return normalizedURL(stored)
+            if let kc = SharedKeychain.string(forKey: serverURLKey), !kc.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return normalizedURL(kc)
+            }
+            if let ud = UserDefaults.standard.string(forKey: serverURLKey), !ud.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return normalizedURL(ud)
+            }
+            return normalizedURL(bundledDefaultURL)
         }
         set {
-            UserDefaults.standard.set(normalizedURL(newValue), forKey: serverURLKey)
+            let clean = normalizedURL(newValue)
+            UserDefaults.standard.set(clean, forKey: serverURLKey)
+            _ = SharedKeychain.set(clean, forKey: serverURLKey)
         }
     }
 
     public static var savedAPIKey: String {
         get {
-            (UserDefaults.standard.string(forKey: apiKeyStorageKey) ?? "")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if let kc = SharedKeychain.string(forKey: apiKeyStorageKey) {
+                let trimmed = kc.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { return trimmed }
+            }
+            if let ud = UserDefaults.standard.string(forKey: apiKeyStorageKey) {
+                let trimmed = ud.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { return trimmed }
+            }
+            return bundledDefaultKey
         }
         set {
-            UserDefaults.standard.set(
-                newValue.trimmingCharacters(in: .whitespacesAndNewlines),
-                forKey: apiKeyStorageKey
-            )
+            let clean = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            UserDefaults.standard.set(clean, forKey: apiKeyStorageKey)
+            _ = SharedKeychain.set(clean, forKey: apiKeyStorageKey)
         }
     }
 }

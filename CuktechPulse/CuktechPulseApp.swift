@@ -15,6 +15,7 @@ struct CuktechPulseApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     switch phase {
                     case .active:
+                        AppConfig.syncToSharedKeychain()
                         viewModel.startPolling()
                         WidgetCenter.shared.reloadAllTimelines()
                     case .background, .inactive:

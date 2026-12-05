@@ -101,33 +101,16 @@ struct SettingsSheet: View {
                             .fill(MD3.surfaceContainer(scheme))
                     )
 
-                    // 1-Tap Copy for Widget Configuration
-                    VStack(alignment: .leading, spacing: 10) {
-                        Label("桌面小组件同步公网配置", systemImage: "square.grid.2x2")
+                    // Automatic Widget Sync Info Card
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("桌面小组件自动同步", systemImage: "checkmark.circle.fill")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(MD3.onSurface(scheme))
 
-                        Text("为兼容企业证书免 App Group 自签，桌面小组件独立读取地址。点击下方按钮复制「合一配置地址」，然后长按桌面小组件 -> 编辑小组件 -> 粘贴到「服务端地址」即可在 5G 公网与 Wi-Fi 下通用。")
+                        Text("在上方点击「保存并连接」后，服务端地址与密钥会通过同团队钥匙串（Shared Keychain）自动同步给所有桌面与锁屏小组件，直接添加小组件即可使用，无需手动编辑小组件。")
                             .font(.system(size: 12, weight: .regular))
                             .foregroundStyle(MD3.onSurfaceVariant(scheme))
                             .fixedSize(horizontal: false, vertical: true)
-
-                        Button {
-                            let combined = AppConfig.combinedShareURL(baseURL: urlInput, apiKey: keyInput)
-                            UIPasteboard.general.string = combined
-                            vm.showToast("已复制小组件合一配置地址")
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "doc.on.doc")
-                                Text("复制小组件合一地址")
-                            }
-                            .font(.system(size: 13, weight: .semibold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 11)
-                            .background(Capsule().fill(MD3.primaryContainer(scheme)))
-                            .foregroundStyle(MD3.onPrimaryContainer(scheme))
-                        }
-                        .buttonStyle(.plain)
                     }
                     .padding(18)
                     .background(

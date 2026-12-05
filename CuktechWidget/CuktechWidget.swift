@@ -40,7 +40,7 @@ struct CuktechWidgetProvider: AppIntentTimelineProvider {
     }
 
     private func loadEntry(serverURL: String, apiKey: String) async -> CuktechWidgetEntry {
-        let parsed = AppConfig.parseEndpoint(serverURL, fallbackKey: apiKey)
+        let parsed = AppConfig.resolveEffectiveEndpoint(overrideURL: serverURL, overrideKey: apiKey)
         let api = CuktechAPI(baseURL: parsed.baseURL, apiKey: parsed.apiKey, timeout: 6)
         do {
             async let statusReq = api.fetchStatus()

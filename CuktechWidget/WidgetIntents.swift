@@ -4,12 +4,12 @@ import WidgetKit
 
 struct CuktechWidgetConfigIntent: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "酷态科电控配置"
-    static let description: IntentDescription? = IntentDescription("配置局域网地址或 Cloudflare 公网地址（可直接粘贴带 ?key= 的合一链接）")
+    static let description: IntentDescription? = IntentDescription("默认自动同步 App 内地址与密钥，留空即可直接使用")
 
-    @Parameter(title: "服务端地址", default: "http://192.168.8.219:18199")
+    @Parameter(title: "自定义地址（留空则自动同步 App）", default: "")
     var serverURL: String
 
-    @Parameter(title: "公网访问密钥（可选）", default: "")
+    @Parameter(title: "自定义密钥（留空则自动同步 App）", default: "")
     var apiKey: String
 
     init() {}
@@ -54,7 +54,8 @@ struct TogglePortIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         if let port = PortID(rawValue: portRaw.lowercased()) {
-            let api = CuktechAPI(baseURL: serverURL, apiKey: apiKey, timeout: 6)
+            let parsed = AppConfig.resolveEffectiveEndpoint(overrideURL: serverURL, overrideKey: apiKey)
+            let api = CuktechAPI(baseURL: parsed.baseURL, apiKey: parsed.apiKey, timeout: 6)
             try? await api.setPort(port, on: turnOn)
             try? await Task.sleep(for: .milliseconds(350))
         }

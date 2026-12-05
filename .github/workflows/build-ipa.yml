@@ -60,6 +60,10 @@ jobs:
             build | tee build/xcodebuild.log
 
       - name: Package unsigned IPA
+        id: package
+        env:
+          CUKTECH_DEFAULT_URL: ${{ secrets.CUKTECH_DEFAULT_URL }}
+          CUKTECH_DEFAULT_KEY: ${{ secrets.CUKTECH_DEFAULT_KEY }}
         run: |
           APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/CuktechPulse.app"
           WIDGET_PATH="$APP_PATH/PlugIns/CuktechWidgetExtension.appex"
@@ -76,6 +80,27 @@ jobs:
           rm -rf build/ipa Payload CuktechPulse-unsigned.ipa
           mkdir -p build/ipa/Payload
           cp -R "$APP_PATH" build/ipa/Payload/CuktechPulse.app
+
+          APP_PLIST="build/ipa/Payload/CuktechPulse.app/Info.plist"
+          WIDGET_PLIST="build/ipa/Payload/CuktechPulse.app/PlugIns/CuktechWidgetExtension.appex/Info.plist"
+
+          if [ -n "$CUKTECH_DEFAULT_URL" ]; then
+            /usr/libexec/PlistBuddy -c "Delete :CuktechDefaultURL" "$APP_PLIST" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :CuktechDefaultURL string $CUKTECH_DEFAULT_URL" "$APP_PLIST"
+            /usr/libexec/PlistBuddy -c "Delete :CuktechDefaultURL" "$WIDGET_PLIST" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :CuktechDefaultURL string $CUKTECH_DEFAULT_URL" "$WIDGET_PLIST"
+          fi
+
+          if [ -n "$CUKTECH_DEFAULT_KEY" ]; then
+            echo "has_key=true" >> "$GITHUB_OUTPUT"
+            /usr/libexec/PlistBuddy -c "Delete :CuktechDefaultKey" "$APP_PLIST" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :CuktechDefaultKey string $CUKTECH_DEFAULT_KEY" "$APP_PLIST"
+            /usr/libexec/PlistBuddy -c "Delete :CuktechDefaultKey" "$WIDGET_PLIST" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :CuktechDefaultKey string $CUKTECH_DEFAULT_KEY" "$WIDGET_PLIST"
+          fi
+
+          plutil -convert binary1 "$APP_PLIST"
+          plutil -convert binary1 "$WIDGET_PLIST"
 
           # Ensure clean unsigned payload for Enterprise / self-signing tools
           find build/ipa/Payload -name "_CodeSignature" -type d -exec rm -rf {} +
@@ -96,8 +121,8 @@ jobs:
           path: CuktechPulse-unsigned.ipa
           retention-days: 30
 
-      - name: Publish GitHub Release on tag push
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish GitHub Release on tag push (only when no private key is embedded)
+        if: startsWith(github.ref, 'refs/tags/v') && steps.package.outputs.has_key != 'true'
         uses: softprops/action-gh-release@v2
         with:
           files: CuktechPulse-unsigned.ipa
