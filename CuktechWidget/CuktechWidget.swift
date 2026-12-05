@@ -215,7 +215,8 @@ struct CuktechWidgetView: View {
                     .foregroundStyle(MD3.onPrimaryContainer(scheme).opacity(0.65))
             }
             .padding(12)
-            .frame(width: 112, maxHeight: .infinity, alignment: .leading)
+            .frame(width: 112)
+            .frame(maxHeight: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .fill(MD3.primaryContainer(scheme))
