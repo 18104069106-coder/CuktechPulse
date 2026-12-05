@@ -45,6 +45,7 @@ jobs:
       - name: Build unsigned Release iOS app & Widget extension
         run: |
           set -o pipefail
+          mkdir -p build
           xcodebuild \
             -project CuktechPulse.xcodeproj \
             -scheme CuktechPulse \
