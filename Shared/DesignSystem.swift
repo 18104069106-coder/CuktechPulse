@@ -1,219 +1,202 @@
 import SwiftUI
 
-// MARK: - Material 3 Expressive + Google Gemini Aurora Design Tokens
+// MARK: - Authentic Google Material Design 3 (Material You) Color System
 
 public enum MD3 {
-    // Google Gemini / Pixel Aurora palette
-    public static let geminiBlue   = Color(red: 0.26, green: 0.52, blue: 0.96) // #4285F4
-    public static let auroraViolet = Color(red: 0.55, green: 0.36, blue: 0.96) // #8B5CF6
-    public static let cyanSpark    = Color(red: 0.02, green: 0.71, blue: 0.83) // #06B6D4
-    public static let coralGlow    = Color(red: 0.93, green: 0.29, blue: 0.60) // #EC4899
-    public static let mintLive     = Color(red: 0.13, green: 0.77, blue: 0.52) // #22C58B
-
-    public static let auroraColors: [Color] = [
-        geminiBlue,
-        auroraViolet,
-        coralGlow,
-        cyanSpark,
-        geminiBlue,
-    ]
-
-    public static func canvas(_ scheme: ColorScheme) -> Color {
-        scheme == .dark
-            ? Color(red: 0.055, green: 0.063, blue: 0.086) // #0E1016
-            : Color(red: 0.961, green: 0.969, blue: 0.988) // #F5F7FC
+    // Surface hierarchy
+    public static func surface(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0x111318) : Color(hex: 0xF8F9FF)
+    }
+    public static func surfaceContainerLow(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0x191C20) : Color(hex: 0xF2F3FA)
+    }
+    public static func surfaceContainer(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0x1D2024) : Color(hex: 0xECEDF4)
+    }
+    public static func surfaceContainerHigh(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0x282A2F) : Color(hex: 0xE6E8EE)
+    }
+    public static func surfaceContainerHighest(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0x33353A) : Color(hex: 0xE0E2E8)
     }
 
-    public static func surfaceContainer(_ scheme: ColorScheme) -> Color {
-        scheme == .dark
-            ? Color(red: 0.098, green: 0.114, blue: 0.153) // #191D27
-            : Color.white
+    // Text & icons on surface
+    public static func onSurface(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0xE2E2E9) : Color(hex: 0x191C20)
+    }
+    public static func onSurfaceVariant(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0xC4C6D0) : Color(hex: 0x43474E)
     }
 
-    public static func surfaceContainerHigh(_ scheme: ColorScheme) -> Color {
-        scheme == .dark
-            ? Color(red: 0.133, green: 0.153, blue: 0.204) // #222734
-            : Color(red: 0.925, green: 0.941, blue: 0.976) // #ECF0F9
+    // Primary (Google Blue #0B57D0 / #A8C7FA)
+    public static func primary(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0xA8C7FA) : Color(hex: 0x0B57D0)
+    }
+    public static func onPrimary(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0x062E6F) : Color(hex: 0xFFFFFF)
+    }
+    public static func primaryContainer(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0x0842A0) : Color(hex: 0xD3E3FD)
+    }
+    public static func onPrimaryContainer(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0xD3E3FD) : Color(hex: 0x041E49)
     }
 
-    public static func hairline(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.06)
+    // Secondary Tonal
+    public static func secondaryContainer(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0x3C4758) : Color(hex: 0xD7E3F7)
+    }
+    public static func onSecondaryContainer(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0xD7E3F7) : Color(hex: 0x101C2B)
     }
 
-    public static func secondaryText(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color.white.opacity(0.62) : Color.black.opacity(0.55)
+    // Tertiary (Google Green / Energy Tonal)
+    public static func tertiary(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0x6DD58C) : Color(hex: 0x146C2E)
     }
-}
-
-// MARK: - Animated Google Aurora Glow (iOS 18 MeshGradient + iOS 17 AngularGradient Fallback)
-
-public struct AuroraGlowCanvas: View {
-    public let intensity: Double // 0.0 (idle) ... 1.0 (120W peak)
-    public let animate: Bool
-    @Environment(\.colorScheme) private var scheme
-
-    public init(intensity: Double, animate: Bool = true) {
-        self.intensity = max(0, min(1, intensity))
-        self.animate = animate
+    public static func tertiaryContainer(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0x0F5223) : Color(hex: 0xC4EED0)
+    }
+    public static func onTertiaryContainer(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0xC4EED0) : Color(hex: 0x072711)
     }
 
-    public var body: some View {
-        if animate {
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
-                let t = timeline.date.timeIntervalSinceReferenceDate
-                glowLayer(phase: t * (0.45 + intensity * 0.55))
-            }
-        } else {
-            glowLayer(phase: 0.8)
-        }
+    // Error
+    public static func error(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0xF2B8B5) : Color(hex: 0xB3261E)
+    }
+    public static func errorContainer(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0x8C1D18) : Color(hex: 0xF9DEDC)
+    }
+    public static func onErrorContainer(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0xF9DEDC) : Color(hex: 0x410E0B)
     }
 
-    @ViewBuilder
-    private func glowLayer(phase: Double) -> some View {
-        let baseOpacity = scheme == .dark
-            ? (0.28 + intensity * 0.44)
-            : (0.18 + intensity * 0.30)
+    // Outlines & Inverse Snackbar
+    public static func outline(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0x8E9099) : Color(hex: 0x74777F)
+    }
+    public static func outlineVariant(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0x44474E) : Color(hex: 0xC4C6D0)
+    }
+    public static func inverseSurface(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0xE2E2E9) : Color(hex: 0x2E3036)
+    }
+    public static func inverseOnSurface(_ s: ColorScheme) -> Color {
+        s == .dark ? Color(hex: 0x2E3036) : Color(hex: 0xF0F0F7)
+    }
 
-        if #available(iOS 18.0, *) {
-            let dx = Float(sin(phase) * 0.16)
-            let dy = Float(cos(phase * 0.8) * 0.14)
-            let meshPoints: [SIMD2<Float>] = [
-                SIMD2<Float>(0.0, 0.0), SIMD2<Float>(0.5 + dx * 0.5, 0.0), SIMD2<Float>(1.0, 0.0),
-                SIMD2<Float>(0.0, 0.5 + dy), SIMD2<Float>(0.5 + dx, 0.5 - dy), SIMD2<Float>(1.0, 0.5 - dx),
-                SIMD2<Float>(0.0, 1.0), SIMD2<Float>(0.5 - dx * 0.5, 1.0), SIMD2<Float>(1.0, 1.0),
-            ]
-            let meshColors: [Color] = [
-                MD3.geminiBlue.opacity(baseOpacity),
-                MD3.auroraViolet.opacity(baseOpacity * 0.95),
-                MD3.cyanSpark.opacity(baseOpacity * 0.85),
-                MD3.cyanSpark.opacity(baseOpacity * 0.75),
-                MD3.coralGlow.opacity(baseOpacity * (0.65 + intensity * 0.35)),
-                MD3.geminiBlue.opacity(baseOpacity * 0.9),
-                MD3.auroraViolet.opacity(baseOpacity * 0.65),
-                MD3.geminiBlue.opacity(baseOpacity * 0.75),
-                MD3.cyanSpark.opacity(baseOpacity * 0.8),
-            ]
-            MeshGradient(
-                width: 3,
-                height: 3,
-                points: meshPoints,
-                colors: meshColors
-            )
-        } else {
-            ZStack {
-                AngularGradient(
-                    colors: MD3.auroraColors,
-                    center: .center,
-                    angle: .degrees((phase * 42).truncatingRemainder(dividingBy: 360))
-                )
-                .opacity(baseOpacity)
-                .blur(radius: 36)
-
-                RadialGradient(
-                    colors: [
-                        MD3.geminiBlue.opacity(baseOpacity * 0.7),
-                        MD3.auroraViolet.opacity(baseOpacity * 0.35),
-                        .clear,
-                    ],
-                    center: .topLeading,
-                    startRadius: 10,
-                    endRadius: 240
-                )
-            }
+    // Distinct Material 3 port segment colors for multi-port distribution track
+    public static func portSegmentColor(_ port: PortID, _ s: ColorScheme) -> Color {
+        switch port {
+        case .c1: return s == .dark ? Color(hex: 0xA8C7FA) : Color(hex: 0x0B57D0)
+        case .c2: return s == .dark ? Color(hex: 0x6DD58C) : Color(hex: 0x146C2E)
+        case .c3: return s == .dark ? Color(hex: 0x7FCFFF) : Color(hex: 0x00639B)
+        case .a:  return s == .dark ? Color(hex: 0xFFBB6E) : Color(hex: 0xB06000)
         }
     }
 }
 
-public struct AuroraRingStroke: View {
-    public let cornerRadius: CGFloat
-    public let intensity: Double
-    public let lineWidth: CGFloat
-    public let animate: Bool
-
-    public init(cornerRadius: CGFloat = 30, intensity: Double = 0.6, lineWidth: CGFloat = 1.6, animate: Bool = true) {
-        self.cornerRadius = cornerRadius
-        self.intensity = max(0, min(1, intensity))
-        self.lineWidth = lineWidth
-        self.animate = animate
-    }
-
-    public var body: some View {
-        if animate {
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
-                let deg = (timeline.date.timeIntervalSinceReferenceDate * (36 + intensity * 48))
-                    .truncatingRemainder(dividingBy: 360)
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(
-                        AngularGradient(
-                            colors: MD3.auroraColors,
-                            center: .center,
-                            angle: .degrees(deg)
-                        ),
-                        lineWidth: lineWidth
-                    )
-                    .opacity(0.35 + intensity * 0.65)
-            }
-        } else {
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [MD3.geminiBlue, MD3.auroraViolet, MD3.coralGlow, MD3.cyanSpark],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: lineWidth
-                )
-                .opacity(0.45 + intensity * 0.55)
-        }
+extension Color {
+    public init(hex: UInt32) {
+        let r = Double((hex >> 16) & 0xFF) / 255.0
+        let g = Double((hex >> 8) & 0xFF) / 255.0
+        let b = Double(hex & 0xFF) / 255.0
+        self.init(red: r, green: g, blue: b)
     }
 }
 
-public struct WidgetAuroraBorder: View {
-    public let intensity: Double
-    public let lineWidth: CGFloat
+// MARK: - MD3 Reusable Components
 
-    public init(intensity: Double = 0.6, lineWidth: CGFloat = 1.6) {
-        self.intensity = max(0, min(1, intensity))
-        self.lineWidth = lineWidth
+public struct MD3Badge: View {
+    public enum Tone {
+        case primary, secondary, tertiary, neutral
     }
 
-    public var body: some View {
-        ContainerRelativeShape()
-            .strokeBorder(
-                LinearGradient(
-                    colors: [MD3.geminiBlue, MD3.auroraViolet, MD3.coralGlow, MD3.cyanSpark],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                lineWidth: lineWidth
-            )
-            .padding(0.5)
-            .opacity(0.45 + intensity * 0.55)
-    }
-}
-
-public struct ProtocolPill: View {
     public let text: String
-    public let active: Bool
-    public let accent: Color
+    public let icon: String?
+    public let tone: Tone
     @Environment(\.colorScheme) private var scheme
 
-    public init(text: String, active: Bool, accent: Color) {
+    public init(_ text: String, icon: String? = nil, tone: Tone = .neutral) {
         self.text = text
-        self.active = active
-        self.accent = accent
+        self.icon = icon
+        self.tone = tone
     }
 
     public var body: some View {
-        Text(text)
-            .font(.system(size: 11, weight: .semibold, design: .rounded))
-            .padding(.horizontal, 9)
-            .padding(.vertical, 3.5)
+        HStack(spacing: 4) {
+            if let icon {
+                Image(systemName: icon)
+                    .font(.system(size: 10, weight: .semibold))
+            }
+            Text(text)
+                .font(.system(size: 11, weight: .medium))
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(bgColor)
+        )
+        .foregroundStyle(fgColor)
+    }
+
+    private var bgColor: Color {
+        switch tone {
+        case .primary:   return MD3.primaryContainer(scheme)
+        case .secondary: return MD3.secondaryContainer(scheme)
+        case .tertiary:  return MD3.tertiaryContainer(scheme)
+        case .neutral:   return MD3.surfaceContainerHighest(scheme)
+        }
+    }
+
+    private var fgColor: Color {
+        switch tone {
+        case .primary:   return MD3.onPrimaryContainer(scheme)
+        case .secondary: return MD3.onSecondaryContainer(scheme)
+        case .tertiary:  return MD3.onTertiaryContainer(scheme)
+        case .neutral:   return MD3.onSurfaceVariant(scheme)
+        }
+    }
+}
+
+public struct MD3FilterChip: View {
+    public let title: String
+    public let selected: Bool
+    public let action: () -> Void
+    @Environment(\.colorScheme) private var scheme
+
+    public init(_ title: String, selected: Bool, action: @escaping () -> Void) {
+        self.title = title
+        self.selected = selected
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if selected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .bold))
+                }
+                Text(title)
+                    .font(.system(size: 13, weight: .medium))
+            }
+            .padding(.horizontal, selected ? 12 : 14)
+            .padding(.vertical, 8)
             .background(
-                Capsule(style: .continuous)
-                    .fill(active ? accent.opacity(scheme == .dark ? 0.28 : 0.16) : MD3.surfaceContainerHigh(scheme))
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(selected ? MD3.secondaryContainer(scheme) : .clear)
             )
-            .foregroundStyle(active ? accent : MD3.secondaryText(scheme))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(selected ? .clear : MD3.outlineVariant(scheme), lineWidth: 1)
+            )
+            .foregroundStyle(selected ? MD3.onSecondaryContainer(scheme) : MD3.onSurfaceVariant(scheme))
+        }
+        .buttonStyle(.plain)
     }
 }
 

@@ -8,6 +8,7 @@ import WidgetKit
 @Observable
 final class ChargerViewModel {
     var serverURL: String = AppConfig.savedServerURL
+    var apiKey: String = AppConfig.savedAPIKey
     var status: ChargerStatus = ChargerStatus()
     var chargeLimits: [String: PortChargeLimit] = [:]
     var energyStats: EnergyStats = EnergyStats()
@@ -29,21 +30,35 @@ final class ChargerViewModel {
     }
 
     var api: CuktechAPI {
-        CuktechAPI(baseURL: serverURL, timeout: 6)
+        CuktechAPI(baseURL: serverURL, apiKey: apiKey, timeout: 7)
     }
 
-    var glowIntensity: Double {
-        guard isOnline && status.connected else { return 0.12 }
-        return min(1.0, max(0.18, status.totalPower / 100.0))
+    var isPublicTunnel: Bool {
+        serverURL.lowercased().hasPrefix("https://")
     }
 
-    func updateServerURL(_ newURL: String) {
-        let normalized = AppConfig.normalizedURL(newURL)
-        serverURL = normalized
-        AppConfig.savedServerURL = normalized
+    func updateConnection(url rawURL: String, key rawKey: String) {
+        let parsed = AppConfig.parseEndpoint(rawURL, fallbackKey: rawKey)
+        serverURL = parsed.baseURL
+        apiKey = parsed.apiKey
+        AppConfig.savedServerURL = parsed.baseURL
+        AppConfig.savedAPIKey = parsed.apiKey
         Task {
             await refreshAll()
         }
+    }
+
+    /// Supports `cuktechpulse://setup?url=https://...&key=...` for 1-tap configuration
+    func handleIncomingURL(_ url: URL) {
+        guard url.scheme?.lowercased() == "cuktechpulse" else { return }
+        guard let comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
+        let items = comps.queryItems ?? []
+        let targetURL = items.first(where: { $0.name == "url" })?.value ?? ""
+        let targetKey = items.first(where: { $0.name == "key" || $0.name == "token" })?.value ?? ""
+        guard !targetURL.isEmpty else { return }
+        updateConnection(url: targetURL, key: targetKey)
+        WidgetCenter.shared.reloadAllTimelines()
+        showToast("已导入连接配置")
     }
 
     func startPolling() {
@@ -212,14 +227,14 @@ final class ChargerViewModel {
         chargeLimits[port.rawValue] ?? PortChargeLimit()
     }
 
-    private func showToast(_ msg: String) {
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+    func showToast(_ msg: String) {
+        withAnimation(.snappy(duration: 0.25)) {
             toastMessage = msg
         }
         Task {
-            try? await Task.sleep(for: .seconds(2.2))
+            try? await Task.sleep(for: .seconds(2.4))
             if toastMessage == msg {
-                withAnimation(.easeOut(duration: 0.25)) {
+                withAnimation(.easeOut(duration: 0.2)) {
                     toastMessage = nil
                 }
             }

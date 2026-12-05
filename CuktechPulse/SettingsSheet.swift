@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WidgetKit
 
 struct SettingsSheet: View {
@@ -7,27 +8,50 @@ struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var urlInput: String = ""
+    @State private var keyInput: String = ""
     @State private var testStatus: String?
     @State private var isTesting = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 18) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Label("BLE 服务端地址", systemImage: "network")
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                VStack(spacing: 16) {
+                    // Server & Cloudflare Public Access Card
+                    VStack(alignment: .leading, spacing: 14) {
+                        Label("服务端连接配置", systemImage: "network")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(MD3.onSurface(scheme))
 
-                        TextField("http://192.168.8.219:18199", text: $urlInput)
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .font(.system(size: 14, design: .monospaced))
-                            .padding(14)
-                            .background(
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .fill(MD3.surfaceContainerHigh(scheme))
-                            )
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("服务端地址（局域网 IP 或 Cloudflare 公网域名）")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(MD3.onSurfaceVariant(scheme))
+                            TextField("https://cuktech.你的域名.com", text: $urlInput)
+                                .keyboardType(.URL)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .font(.system(size: 14, design: .monospaced))
+                                .padding(13)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .strokeBorder(MD3.outline(scheme), lineWidth: 1)
+                                )
+                        }
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("公网访问密钥（局域网留空；若上方粘贴了带 ?key= 的链接会自动识别）")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(MD3.onSurfaceVariant(scheme))
+                            SecureField("可选：公网 API 密钥", text: $keyInput)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .font(.system(size: 14, design: .monospaced))
+                                .padding(13)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .strokeBorder(MD3.outline(scheme), lineWidth: 1)
+                                )
+                        }
 
                         HStack(spacing: 10) {
                             Button {
@@ -37,69 +61,96 @@ struct SettingsSheet: View {
                                     if isTesting {
                                         ProgressView().controlSize(.small)
                                     } else {
-                                        Image(systemName: "antenna.radiowaves.left.and.right")
+                                        Image(systemName: "bolt.horizontal.fill")
                                     }
                                     Text("测试连接")
                                 }
-                                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                .font(.system(size: 14, weight: .semibold))
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 11)
-                                .background(Capsule().fill(MD3.surfaceContainerHigh(scheme)))
-                                .foregroundStyle(.primary)
+                                .padding(.vertical, 12)
+                                .background(Capsule().fill(MD3.secondaryContainer(scheme)))
+                                .foregroundStyle(MD3.onSecondaryContainer(scheme))
                             }
                             .buttonStyle(.plain)
                             .disabled(isTesting)
 
                             Button {
-                                vm.updateServerURL(urlInput)
+                                vm.updateConnection(url: urlInput, key: keyInput)
                                 WidgetCenter.shared.reloadAllTimelines()
                                 dismiss()
                             } label: {
                                 Text("保存并连接")
-                                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                                    .font(.system(size: 14, weight: .semibold))
                                     .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 11)
-                                    .background(
-                                        Capsule().fill(
-                                            LinearGradient(
-                                                colors: [MD3.geminiBlue, MD3.auroraViolet],
-                                                startPoint: .leading,
-                                                endPoint: .trailing
-                                            )
-                                        )
-                                    )
-                                    .foregroundStyle(.white)
+                                    .padding(.vertical, 12)
+                                    .background(Capsule().fill(MD3.primary(scheme)))
+                                    .foregroundStyle(MD3.onPrimary(scheme))
                             }
                             .buttonStyle(.plain)
                         }
 
                         if let testStatus {
                             Text(testStatus)
-                                .font(.system(size: 12, weight: .medium, design: .rounded))
-                                .foregroundStyle(testStatus.hasPrefix("连接成功") ? MD3.mintLive : .red)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(testStatus.hasPrefix("连接成功") ? MD3.tertiary(scheme) : MD3.error(scheme))
                         }
                     }
                     .padding(18)
                     .background(
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
                             .fill(MD3.surfaceContainer(scheme))
-                            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(MD3.hairline(scheme), lineWidth: 1))
                     )
 
+                    // 1-Tap Copy for Widget Configuration
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label("桌面小组件同步公网配置", systemImage: "square.grid.2x2")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(MD3.onSurface(scheme))
+
+                        Text("为兼容企业证书免 App Group 自签，桌面小组件独立读取地址。点击下方按钮复制「合一配置地址」，然后长按桌面小组件 -> 编辑小组件 -> 粘贴到「服务端地址」即可在 5G 公网与 Wi-Fi 下通用。")
+                            .font(.system(size: 12, weight: .regular))
+                            .foregroundStyle(MD3.onSurfaceVariant(scheme))
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        Button {
+                            let combined = AppConfig.combinedShareURL(baseURL: urlInput, apiKey: keyInput)
+                            UIPasteboard.general.string = combined
+                            vm.showToast("已复制小组件合一配置地址")
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "doc.on.doc")
+                                Text("复制小组件合一地址")
+                            }
+                            .font(.system(size: 13, weight: .semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 11)
+                            .background(Capsule().fill(MD3.primaryContainer(scheme)))
+                            .foregroundStyle(MD3.onPrimaryContainer(scheme))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(18)
+                    .background(
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            .fill(MD3.surfaceContainer(scheme))
+                    )
+
+                    // BLE Adapter Control
                     VStack(alignment: .leading, spacing: 12) {
-                        Label("蓝牙连接控制", systemImage: "dot.radiowaves.left.and.right")
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                        Label("蓝牙网关控制", systemImage: "dot.radiowaves.left.and.right")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(MD3.onSurface(scheme))
 
                         HStack(spacing: 10) {
                             Button {
                                 Task { await vm.setBLEEnabled(true) }
                             } label: {
-                                Text("连接充电器")
-                                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                Text("重连充电器蓝牙")
+                                    .font(.system(size: 13, weight: .semibold))
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 11)
-                                    .background(Capsule().fill(MD3.mintLive.opacity(0.2)))
-                                    .foregroundStyle(MD3.mintLive)
+                                    .background(Capsule().fill(MD3.tertiaryContainer(scheme)))
+                                    .foregroundStyle(MD3.onTertiaryContainer(scheme))
                             }
                             .buttonStyle(.plain)
 
@@ -107,41 +158,25 @@ struct SettingsSheet: View {
                                 Task { await vm.setBLEEnabled(false) }
                             } label: {
                                 Text("断开蓝牙")
-                                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                    .font(.system(size: 13, weight: .semibold))
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 11)
-                                    .background(Capsule().fill(Color.red.opacity(0.16)))
-                                    .foregroundStyle(.red)
+                                    .background(Capsule().fill(MD3.errorContainer(scheme)))
+                                    .foregroundStyle(MD3.onErrorContainer(scheme))
                             }
                             .buttonStyle(.plain)
                         }
                     }
                     .padding(18)
                     .background(
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
                             .fill(MD3.surfaceContainer(scheme))
-                            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(MD3.hairline(scheme), lineWidth: 1))
-                    )
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("桌面小组件地址提示", systemImage: "square.grid.2x2.fill")
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
-                        Text("小组件默认直连 \(AppConfig.defaultServerURL)（无需 App Group 权限，兼容企业证书自签）。如果以后电脑 IP 变更或想改用 Tailscale IP，长按桌面小组件点击「编辑小组件」即可同步修改地址。")
-                            .font(.system(size: 12, weight: .regular, design: .rounded))
-                            .foregroundStyle(MD3.secondaryText(scheme))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(18)
-                    .background(
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
-                            .fill(MD3.surfaceContainer(scheme))
-                            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(MD3.hairline(scheme), lineWidth: 1))
                     )
                 }
                 .padding(16)
             }
-            .background(MD3.canvas(scheme).ignoresSafeArea())
-            .navigationTitle("连接设置")
+            .background(MD3.surfaceContainerLow(scheme).ignoresSafeArea())
+            .navigationTitle("连接与公网设置")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -150,6 +185,7 @@ struct SettingsSheet: View {
             }
             .onAppear {
                 urlInput = vm.serverURL
+                keyInput = vm.apiKey
             }
         }
     }
@@ -157,7 +193,7 @@ struct SettingsSheet: View {
     private func testConnection() async {
         isTesting = true
         defer { isTesting = false }
-        let testAPI = CuktechAPI(baseURL: urlInput, timeout: 5)
+        let testAPI = CuktechAPI(baseURL: urlInput, apiKey: keyInput, timeout: 6)
         do {
             let ms = try await testAPI.pingLatencyMs()
             testStatus = "连接成功（延迟 \(ms) ms）"

@@ -19,168 +19,147 @@ struct PortDetailSheet: View {
 
         NavigationStack {
             ScrollView {
-                VStack(spacing: 18) {
-                    // Header live metrics
+                VStack(spacing: 16) {
+                    // MD3 Tonal Header Card
                     HStack(spacing: 16) {
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing: 8) {
                                 Text(port.displayName)
-                                    .font(.system(size: 22, weight: .bold, design: .rounded))
-                                ProtocolPill(text: t.displayProtocol, active: t.active, accent: port.accentColor)
+                                    .font(.system(size: 22, weight: .semibold))
+                                    .foregroundStyle(MD3.onPrimaryContainer(scheme))
+                                MD3Badge(t.displayProtocol, tone: .secondary)
                             }
-                            Text(String(format: "%.1f V · %.2f A · 本次已充 %.2f Wh", t.voltage, t.current, lim.sessionWh))
-                                .font(.system(size: 13, weight: .medium, design: .rounded))
+                            Text(String(format: "%.1f V · %.2f A · 本次 %.2f Wh", t.voltage, t.current, lim.sessionWh))
+                                .font(.system(size: 13, weight: .regular))
                                 .monospacedDigit()
-                                .foregroundStyle(MD3.secondaryText(scheme))
+                                .foregroundStyle(MD3.onPrimaryContainer(scheme).opacity(0.8))
                         }
                         Spacer()
                         HStack(alignment: .firstTextBaseline, spacing: 2) {
                             Text(formatPower(t.power))
-                                .font(.system(size: 36, weight: .bold, design: .rounded))
+                                .font(.system(size: 36, weight: .semibold))
                                 .monospacedDigit()
+                                .foregroundStyle(MD3.onPrimaryContainer(scheme))
                             Text("W")
-                                .font(.system(size: 15, weight: .semibold, design: .rounded))
-                                .foregroundStyle(MD3.secondaryText(scheme))
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(MD3.onPrimaryContainer(scheme).opacity(0.75))
                         }
                     }
                     .padding(18)
                     .background(
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
-                            .fill(MD3.surfaceContainer(scheme))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                                    .strokeBorder(port.accentColor.opacity(0.4), lineWidth: 1.3)
-                            )
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            .fill(MD3.primaryContainer(scheme))
                     )
 
-                    // Countdown Control Card
+                    // Countdown Timer Card
                     VStack(alignment: .leading, spacing: 14) {
                         HStack {
-                            Label("定时断电（倒计时）", systemImage: "timer")
-                                .font(.system(size: 15, weight: .bold, design: .rounded))
+                            Label("定时断电", systemImage: "timer")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(MD3.onSurface(scheme))
                             Spacer()
                             Text(formatDurationMinutes(Int(countdownMinutes)))
-                                .font(.system(size: 15, weight: .bold, design: .rounded))
-                                .foregroundStyle(countdownMinutes > 0 ? MD3.auroraViolet : MD3.secondaryText(scheme))
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(countdownMinutes > 0 ? MD3.primary(scheme) : MD3.onSurfaceVariant(scheme))
                         }
 
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 ForEach(quickMinutes, id: \.self) { m in
-                                    let selected = Int(countdownMinutes) == m
-                                    Button {
+                                    MD3FilterChip(
+                                        m == 0 ? "关闭" : formatDurationMinutes(m),
+                                        selected: Int(countdownMinutes) == m
+                                    ) {
                                         countdownMinutes = Double(m)
                                         Task { await vm.setCountdown(port: port, minutes: m) }
-                                    } label: {
-                                        Text(m == 0 ? "关闭" : formatDurationMinutes(m))
-                                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 8)
-                                            .background(
-                                                Capsule().fill(selected ? MD3.auroraViolet : MD3.surfaceContainerHigh(scheme))
-                                            )
-                                            .foregroundStyle(selected ? .white : .primary)
                                     }
-                                    .buttonStyle(.plain)
                                 }
                             }
                         }
 
                         Slider(value: $countdownMinutes, in: 0...360, step: 5)
-                            .tint(MD3.auroraViolet)
+                            .tint(MD3.primary(scheme))
 
                         Button {
                             Task { await vm.setCountdown(port: port, minutes: Int(countdownMinutes)) }
                         } label: {
-                            Text("应用倒计时（\(formatDurationMinutes(Int(countdownMinutes)))）")
-                                .font(.system(size: 14, weight: .bold, design: .rounded))
+                            Text("应用定时（\(formatDurationMinutes(Int(countdownMinutes)))）")
+                                .font(.system(size: 14, weight: .semibold))
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
-                                .background(
-                                    Capsule().fill(
-                                        LinearGradient(
-                                            colors: [MD3.geminiBlue, MD3.auroraViolet],
-                                            startPoint: .leading,
-                                            endPoint: .trailing
-                                        )
-                                    )
-                                )
-                                .foregroundStyle(.white)
+                                .background(Capsule().fill(MD3.primary(scheme)))
+                                .foregroundStyle(MD3.onPrimary(scheme))
                         }
                         .buttonStyle(.plain)
                     }
                     .padding(18)
                     .background(
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
                             .fill(MD3.surfaceContainer(scheme))
-                            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(MD3.hairline(scheme), lineWidth: 1))
                     )
 
                     // Charge Limit (Wh) Card
                     VStack(alignment: .leading, spacing: 14) {
                         HStack {
-                            Label("充电量限额自动断电", systemImage: "bolt.shield.fill")
-                                .font(.system(size: 15, weight: .bold, design: .rounded))
+                            Label("电量上限断电", systemImage: "bolt.shield.fill")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(MD3.onSurface(scheme))
                             Spacer()
                             Text(limitWh > 0 ? String(format: "%.0f Wh", limitWh) : "关闭")
-                                .font(.system(size: 15, weight: .bold, design: .rounded))
-                                .foregroundStyle(limitWh > 0 ? MD3.cyanSpark : MD3.secondaryText(scheme))
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(limitWh > 0 ? MD3.tertiary(scheme) : MD3.onSurfaceVariant(scheme))
                         }
 
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 ForEach(quickWh, id: \.self) { w in
-                                    let selected = abs(limitWh - w) < 0.5
-                                    Button {
+                                    MD3FilterChip(
+                                        w == 0 ? "关闭" : "\(Int(w)) Wh",
+                                        selected: abs(limitWh - w) < 0.5
+                                    ) {
                                         limitWh = w
                                         Task { await vm.setChargeLimit(port: port, wh: w, mode: limitMode) }
-                                    } label: {
-                                        Text(w == 0 ? "关闭" : "\(Int(w)) Wh")
-                                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 8)
-                                            .background(
-                                                Capsule().fill(selected ? MD3.cyanSpark : MD3.surfaceContainerHigh(scheme))
-                                            )
-                                            .foregroundStyle(selected ? .white : .primary)
                                     }
-                                    .buttonStyle(.plain)
                                 }
                             }
                         }
 
                         Slider(value: $limitWh, in: 0...200, step: 5)
-                            .tint(MD3.cyanSpark)
+                            .tint(MD3.primary(scheme))
 
-                        Picker("生效模式", selection: $limitMode) {
-                            Text("仅本次生效").tag("once")
-                            Text("长期有效").tag("always")
+                        HStack(spacing: 8) {
+                            MD3FilterChip("仅本次生效", selected: limitMode == "once") {
+                                limitMode = "once"
+                            }
+                            MD3FilterChip("长期有效", selected: limitMode == "always") {
+                                limitMode = "always"
+                            }
+                            Spacer()
                         }
-                        .pickerStyle(.segmented)
 
                         Button {
                             Task { await vm.setChargeLimit(port: port, wh: limitWh, mode: limitMode) }
                         } label: {
-                            Text(limitWh > 0 ? "保存限额（\(Int(limitWh)) Wh）" : "关闭充电量限额")
-                                .font(.system(size: 14, weight: .bold, design: .rounded))
+                            Text(limitWh > 0 ? "保存电量上限（\(Int(limitWh)) Wh）" : "关闭电量上限")
+                                .font(.system(size: 14, weight: .semibold))
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
-                                .background(Capsule().fill(MD3.cyanSpark))
-                                .foregroundStyle(.white)
+                                .background(Capsule().fill(MD3.secondaryContainer(scheme)))
+                                .foregroundStyle(MD3.onSecondaryContainer(scheme))
                         }
                         .buttonStyle(.plain)
                     }
                     .padding(18)
                     .background(
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
                             .fill(MD3.surfaceContainer(scheme))
-                            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(MD3.hairline(scheme), lineWidth: 1))
                     )
 
                     // Protocol Switches
                     VStack(alignment: .leading, spacing: 12) {
-                        Label("快充协议开关", systemImage: "cpu.fill")
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                        Label("快充协议开关", systemImage: "cpu")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(MD3.onSurface(scheme))
 
                         ForEach(port.supportedProtocols, id: \.self) { proto in
                             let enabled = vm.status.isProtocolEnabled(proto, on: port)
@@ -191,21 +170,21 @@ struct PortDetailSheet: View {
                                 }
                             )) {
                                 Text("\(port.shortName) \(proto.uppercased()) 协议")
-                                    .font(.system(size: 14, weight: .medium, design: .rounded))
+                                    .font(.system(size: 14, weight: .regular))
+                                    .foregroundStyle(MD3.onSurface(scheme))
                             }
-                            .tint(port.accentColor)
+                            .tint(MD3.primary(scheme))
                         }
                     }
                     .padding(18)
                     .background(
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
                             .fill(MD3.surfaceContainer(scheme))
-                            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(MD3.hairline(scheme), lineWidth: 1))
                     )
                 }
                 .padding(16)
             }
-            .background(MD3.canvas(scheme).ignoresSafeArea())
+            .background(MD3.surfaceContainerLow(scheme).ignoresSafeArea())
             .navigationTitle("\(port.displayName) 控制")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

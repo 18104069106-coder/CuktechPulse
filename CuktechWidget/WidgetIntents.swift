@@ -3,18 +3,21 @@ import Foundation
 import WidgetKit
 
 struct CuktechWidgetConfigIntent: WidgetConfigurationIntent {
-    static let title: LocalizedStringResource = "酷态科流光配置"
-    static let description: IntentDescription? = IntentDescription("配置酷态科蓝牙服务端地址（默认直连局域网服务端）")
+    static let title: LocalizedStringResource = "酷态科电控配置"
+    static let description: IntentDescription? = IntentDescription("配置局域网地址或 Cloudflare 公网地址（可直接粘贴带 ?key= 的合一链接）")
 
     @Parameter(title: "服务端地址", default: "http://192.168.8.219:18199")
     var serverURL: String
+
+    @Parameter(title: "公网访问密钥（可选）", default: "")
+    var apiKey: String
 
     init() {}
 }
 
 struct RefreshWidgetIntent: AppIntent {
-    static let title: LocalizedStringResource = "刷新充电功率"
-    static let description: IntentDescription? = IntentDescription("立即重新拉取充电器实时功率与端口状态")
+    static let title: LocalizedStringResource = "刷新充电状态"
+    static let description: IntentDescription? = IntentDescription("立即重新获取充电器实时功率与各端口状态")
 
     init() {}
 
@@ -25,8 +28,8 @@ struct RefreshWidgetIntent: AppIntent {
 }
 
 struct TogglePortIntent: AppIntent {
-    static let title: LocalizedStringResource = "开关充电口"
-    static let description: IntentDescription? = IntentDescription("在小组件中直接开启或关闭指定充电端口")
+    static let title: LocalizedStringResource = "开关充电端口"
+    static let description: IntentDescription? = IntentDescription("在桌面小组件中直接开启或关闭指定充电端口")
 
     @Parameter(title: "端口", default: "c1")
     var portRaw: String
@@ -37,17 +40,21 @@ struct TogglePortIntent: AppIntent {
     @Parameter(title: "服务端地址", default: "http://192.168.8.219:18199")
     var serverURL: String
 
+    @Parameter(title: "访问密钥", default: "")
+    var apiKey: String
+
     init() {}
 
-    init(port: PortID, turnOn: Bool, serverURL: String) {
+    init(port: PortID, turnOn: Bool, serverURL: String, apiKey: String) {
         self.portRaw = port.rawValue
         self.turnOn = turnOn
         self.serverURL = serverURL
+        self.apiKey = apiKey
     }
 
     func perform() async throws -> some IntentResult {
         if let port = PortID(rawValue: portRaw.lowercased()) {
-            let api = CuktechAPI(baseURL: serverURL, timeout: 5)
+            let api = CuktechAPI(baseURL: serverURL, apiKey: apiKey, timeout: 6)
             try? await api.setPort(port, on: turnOn)
             try? await Task.sleep(for: .milliseconds(350))
         }

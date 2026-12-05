@@ -4,6 +4,7 @@ import SwiftUI
 public enum AppConfig {
     public static let defaultServerURL = "http://192.168.8.219:18199"
     public static let serverURLKey = "cuktech_server_url"
+    public static let apiKeyStorageKey = "cuktech_api_key"
 
     public static func normalizedURL(_ raw: String) -> String {
         var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -17,6 +18,47 @@ public enum AppConfig {
         return trimmed
     }
 
+    /// Parses either a plain base URL + separate API key, or a combined URL like
+    /// `https://cuktech.example.com?key=xxxx` / `https://cuktech.example.com#xxxx`.
+    public static func parseEndpoint(_ rawURL: String, fallbackKey: String = "") -> (baseURL: String, apiKey: String) {
+        let normalized = normalizedURL(rawURL)
+        let fallback = fallbackKey.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard var comps = URLComponents(string: normalized) else {
+            return (normalized, fallback)
+        }
+
+        var extractedKey = ""
+        if let items = comps.queryItems {
+            for item in items where item.name == "key" || item.name == "token" {
+                if let val = item.value, !val.isEmpty {
+                    extractedKey = val
+                }
+            }
+            let remaining = items.filter { $0.name != "key" && $0.name != "token" }
+            comps.queryItems = remaining.isEmpty ? nil : remaining
+        }
+        if extractedKey.isEmpty, let frag = comps.fragment, !frag.isEmpty {
+            extractedKey = frag
+            comps.fragment = nil
+        }
+
+        var cleanBase = comps.string ?? normalized
+        while cleanBase.hasSuffix("/") {
+            cleanBase.removeLast()
+        }
+        let finalKey = extractedKey.isEmpty ? fallback : extractedKey
+        return (cleanBase, finalKey)
+    }
+
+    public static func combinedShareURL(baseURL: String, apiKey: String) -> String {
+        let parsed = parseEndpoint(baseURL, fallbackKey: apiKey)
+        if parsed.apiKey.isEmpty {
+            return parsed.baseURL
+        }
+        return "\(parsed.baseURL)?key=\(parsed.apiKey)"
+    }
+
     public static var savedServerURL: String {
         get {
             let stored = UserDefaults.standard.string(forKey: serverURLKey) ?? ""
@@ -24,6 +66,19 @@ public enum AppConfig {
         }
         set {
             UserDefaults.standard.set(normalizedURL(newValue), forKey: serverURLKey)
+        }
+    }
+
+    public static var savedAPIKey: String {
+        get {
+            (UserDefaults.standard.string(forKey: apiKeyStorageKey) ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        set {
+            UserDefaults.standard.set(
+                newValue.trimmingCharacters(in: .whitespacesAndNewlines),
+                forKey: apiKeyStorageKey
+            )
         }
     }
 }
@@ -76,15 +131,6 @@ public enum PortID: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .c1, .c2: return ["pd", "pps", "ufcs"]
         case .c3, .a:  return ["ufcs", "scp"]
-        }
-    }
-
-    public var accentColor: Color {
-        switch self {
-        case .c1: return Color(red: 0.26, green: 0.52, blue: 0.96) // Gemini Blue
-        case .c2: return Color(red: 0.55, green: 0.36, blue: 0.96) // Aurora Violet
-        case .c3: return Color(red: 0.02, green: 0.71, blue: 0.83) // Cyan Spark
-        case .a:  return Color(red: 0.96, green: 0.62, blue: 0.04) // Warm Amber
         }
     }
 
@@ -189,11 +235,6 @@ public struct PortTelemetry: Codable, Equatable, Sendable {
         }
         return trimmed
     }
-
-    public var isFastCharge: Bool {
-        let upper = protocolName.uppercased()
-        return active && (upper.contains("PD") || upper.contains("PPS") || upper.contains("UFCS") || upper.contains("SCP") || upper.contains("QC"))
-    }
 }
 
 public struct ChargerStatus: Codable, Equatable, Sendable {
@@ -240,7 +281,6 @@ public struct ChargerStatus: Codable, Equatable, Sendable {
         authenticated = (try? c.decode(Bool.self, forKey: .authenticated)) ?? false
         ports = (try? c.decode([String: PortTelemetry].self, forKey: .ports)) ?? [:]
 
-        // Resilient per-key decoding in case any value is Int/Double/Bool/String
         var parsedSettings: [String: Int] = [:]
         if let rawDict = try? c.decode([String: FlexibleInt].self, forKey: .settings) {
             for (k, v) in rawDict {

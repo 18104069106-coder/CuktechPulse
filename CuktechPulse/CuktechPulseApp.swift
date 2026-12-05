@@ -9,6 +9,9 @@ struct CuktechPulseApp: App {
     var body: some Scene {
         WindowGroup {
             DashboardView(vm: viewModel)
+                .onOpenURL { url in
+                    viewModel.handleIncomingURL(url)
+                }
                 .onChange(of: scenePhase) { _, phase in
                     switch phase {
                     case .active:

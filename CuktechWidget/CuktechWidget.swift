@@ -8,6 +8,7 @@ struct CuktechWidgetEntry: TimelineEntry {
     let todayWh: Double
     let isOnline: Bool
     let serverURL: String
+    let apiKey: String
 }
 
 struct CuktechWidgetProvider: AppIntentTimelineProvider {
@@ -20,7 +21,8 @@ struct CuktechWidgetProvider: AppIntentTimelineProvider {
             status: .placeholder,
             todayWh: 27.4,
             isOnline: true,
-            serverURL: AppConfig.defaultServerURL
+            serverURL: AppConfig.defaultServerURL,
+            apiKey: ""
         )
     }
 
@@ -28,18 +30,18 @@ struct CuktechWidgetProvider: AppIntentTimelineProvider {
         if context.isPreview {
             return placeholder(in: context)
         }
-        return await loadEntry(serverURL: configuration.serverURL)
+        return await loadEntry(serverURL: configuration.serverURL, apiKey: configuration.apiKey)
     }
 
     func timeline(for configuration: CuktechWidgetConfigIntent, in context: Context) async -> Timeline<CuktechWidgetEntry> {
-        let entry = await loadEntry(serverURL: configuration.serverURL)
-        let nextRefresh = Date().addingTimeInterval(300) // Refresh every 5 min
+        let entry = await loadEntry(serverURL: configuration.serverURL, apiKey: configuration.apiKey)
+        let nextRefresh = Date().addingTimeInterval(300)
         return Timeline(entries: [entry], policy: .after(nextRefresh))
     }
 
-    private func loadEntry(serverURL: String) async -> CuktechWidgetEntry {
-        let normalized = AppConfig.normalizedURL(serverURL)
-        let api = CuktechAPI(baseURL: normalized, timeout: 5)
+    private func loadEntry(serverURL: String, apiKey: String) async -> CuktechWidgetEntry {
+        let parsed = AppConfig.parseEndpoint(serverURL, fallbackKey: apiKey)
+        let api = CuktechAPI(baseURL: parsed.baseURL, apiKey: parsed.apiKey, timeout: 6)
         do {
             async let statusReq = api.fetchStatus()
             async let statsReq = try? api.fetchEnergyStats(period: "today")
@@ -50,7 +52,8 @@ struct CuktechWidgetProvider: AppIntentTimelineProvider {
                 status: status,
                 todayWh: stats?.totalWh ?? 0,
                 isOnline: true,
-                serverURL: normalized
+                serverURL: parsed.baseURL,
+                apiKey: parsed.apiKey
             )
         } catch {
             return CuktechWidgetEntry(
@@ -58,7 +61,8 @@ struct CuktechWidgetProvider: AppIntentTimelineProvider {
                 status: ChargerStatus(),
                 todayWh: 0,
                 isOnline: false,
-                serverURL: normalized
+                serverURL: parsed.baseURL,
+                apiKey: parsed.apiKey
             )
         }
     }
@@ -68,11 +72,6 @@ struct CuktechWidgetView: View {
     let entry: CuktechWidgetEntry
     @Environment(\.widgetFamily) private var family
     @Environment(\.colorScheme) private var scheme
-
-    private var intensity: Double {
-        guard entry.isOnline && entry.status.connected else { return 0.14 }
-        return min(1.0, max(0.22, entry.status.totalPower / 100.0))
-    }
 
     var body: some View {
         switch family {
@@ -89,26 +88,31 @@ struct CuktechWidgetView: View {
         }
     }
 
-    // MARK: - Small Home Screen Widget
+    // MARK: - Pure MD3 Small Widget (Pixel Battery Style)
 
     private var smallWidget: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                HStack(spacing: 4) {
-                    Circle()
-                        .fill(dotColor)
-                        .frame(width: 6, height: 6)
+                HStack(spacing: 6) {
+                    ZStack {
+                        Circle()
+                            .fill(MD3.primaryContainer(scheme))
+                            .frame(width: 24, height: 24)
+                        Image(systemName: "bolt.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(MD3.onPrimaryContainer(scheme))
+                    }
                     Text("10 Ultra")
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .foregroundStyle(MD3.secondaryText(scheme))
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(MD3.onSurface(scheme))
                 }
                 Spacer()
                 Button(intent: RefreshWidgetIntent()) {
                     Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(MD3.geminiBlue)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(MD3.onSecondaryContainer(scheme))
                         .frame(width: 24, height: 24)
-                        .background(.ultraThinMaterial, in: Circle())
+                        .background(Circle().fill(MD3.secondaryContainer(scheme)))
                 }
                 .buttonStyle(.plain)
             }
@@ -117,81 +121,72 @@ struct CuktechWidgetView: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(entry.isOnline ? formatPower(entry.status.totalPower) : "--")
-                    .font(.system(size: 36, weight: .bold, design: .rounded))
+                    .font(.system(size: 36, weight: .semibold))
                     .monospacedDigit()
+                    .foregroundStyle(MD3.onSurface(scheme))
                     .minimumScaleFactor(0.75)
                     .lineLimit(1)
                 Text("W")
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(MD3.secondaryText(scheme))
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(MD3.onSurfaceVariant(scheme))
             }
 
             if let primaryActive = entry.status.activePorts.first {
                 let t = entry.status.telemetry(for: primaryActive)
                 HStack(spacing: 4) {
-                    Text(primaryActive.shortName)
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
-                        .foregroundStyle(primaryActive.accentColor)
-                    Text("·")
-                        .foregroundStyle(MD3.secondaryText(scheme))
-                    Text(t.displayProtocol)
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.primary)
+                    Text("\(primaryActive.shortName) · \(t.displayProtocol)")
+                        .font(.system(size: 11, weight: .medium))
                     if entry.status.activePorts.count > 1 {
                         Text("+\(entry.status.activePorts.count - 1)")
-                            .font(.system(size: 9, weight: .bold, design: .rounded))
-                            .foregroundStyle(MD3.secondaryText(scheme))
+                            .font(.system(size: 10, weight: .semibold))
                     }
                 }
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 9)
                 .padding(.vertical, 4)
-                .background(.ultraThinMaterial, in: Capsule())
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(MD3.primaryContainer(scheme))
+                )
+                .foregroundStyle(MD3.onPrimaryContainer(scheme))
             } else {
-                Text(entry.isOnline ? (entry.status.connected ? "待机空载" : "蓝牙未连") : "离线")
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundStyle(MD3.secondaryText(scheme))
+                Text(entry.isOnline ? (entry.status.connected ? "待机空载" : "蓝牙未连") : "未连接")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(MD3.onSurfaceVariant(scheme))
             }
 
             HStack {
                 Text(String(format: "今日 %.1f Wh", entry.todayWh))
-                    .font(.system(size: 10, weight: .medium, design: .rounded))
-                    .foregroundStyle(MD3.secondaryText(scheme))
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(MD3.onSurfaceVariant(scheme))
                 Spacer()
-                Text(entry.date, style: .time)
-                    .font(.system(size: 9, design: .rounded))
-                    .foregroundStyle(MD3.secondaryText(scheme))
+                Circle()
+                    .fill(statusDotColor)
+                    .frame(width: 6, height: 6)
             }
         }
         .padding(14)
         .containerBackground(for: .widget) {
-            ZStack {
-                MD3.surfaceContainer(scheme)
-                AuroraGlowCanvas(intensity: intensity, animate: false)
-                WidgetAuroraBorder(intensity: intensity, lineWidth: 1.5)
-            }
+            MD3.surfaceContainer(scheme)
         }
     }
 
-    // MARK: - Medium Home Screen Widget (with Interactive Port Toggles)
+    // MARK: - Pure MD3 Medium Widget (Pixel Battery 2x2 Tonal Tiles)
 
     private var mediumWidget: some View {
-        HStack(spacing: 12) {
-            // Left: Total Power + Today Wh + Refresh
+        HStack(spacing: 10) {
+            // Left: MD3 Primary Container Summary Card
             VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(dotColor)
-                        .frame(width: 7, height: 7)
-                    Text("CUKTECH")
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .foregroundStyle(MD3.secondaryText(scheme))
+                HStack {
+                    Text("10 Ultra")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(MD3.onPrimaryContainer(scheme))
                     Spacer()
                     Button(intent: RefreshWidgetIntent()) {
                         Image(systemName: "arrow.clockwise")
                             .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(MD3.geminiBlue)
+                            .foregroundStyle(MD3.onPrimary(scheme))
                             .frame(width: 22, height: 22)
-                            .background(.ultraThinMaterial, in: Circle())
+                            .background(Circle().fill(MD3.primary(scheme)))
                     }
                     .buttonStyle(.plain)
                 }
@@ -200,94 +195,100 @@ struct CuktechWidgetView: View {
 
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(entry.isOnline ? formatPower(entry.status.totalPower) : "--")
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                        .font(.system(size: 32, weight: .semibold))
                         .monospacedDigit()
+                        .foregroundStyle(MD3.onPrimaryContainer(scheme))
                         .minimumScaleFactor(0.75)
                         .lineLimit(1)
                     Text("W")
-                        .font(.system(size: 14, weight: .semibold, design: .rounded))
-                        .foregroundStyle(MD3.secondaryText(scheme))
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(MD3.onPrimaryContainer(scheme).opacity(0.78))
                 }
 
-                Text(entry.isOnline ? (entry.status.connected ? "今日 \(String(format: "%.1f", entry.todayWh)) Wh" : "蓝牙未连接") : "服务端离线")
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
-                    .foregroundStyle(MD3.secondaryText(scheme))
+                Text(entry.isOnline ? (entry.status.connected ? String(format: "今日 %.1f Wh", entry.todayWh) : "蓝牙未连") : "离线")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(MD3.onPrimaryContainer(scheme).opacity(0.85))
                     .lineLimit(1)
 
                 Text(entry.date, style: .time)
-                    .font(.system(size: 9, design: .rounded))
-                    .foregroundStyle(MD3.secondaryText(scheme).opacity(0.8))
+                    .font(.system(size: 9))
+                    .foregroundStyle(MD3.onPrimaryContainer(scheme).opacity(0.65))
             }
-            .frame(width: 112)
+            .padding(12)
+            .frame(width: 112, maxHeight: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(MD3.primaryContainer(scheme))
+            )
 
-            // Right: 2x2 Port Tiles with Interactive Toggle
+            // Right: 2x2 Interactive MD3 Port Pills
             VStack(spacing: 8) {
                 HStack(spacing: 8) {
-                    widgetPortTile(.c1)
-                    widgetPortTile(.c2)
+                    md3PortPill(.c1)
+                    md3PortPill(.c2)
                 }
                 HStack(spacing: 8) {
-                    widgetPortTile(.c3)
-                    widgetPortTile(.a)
+                    md3PortPill(.c3)
+                    md3PortPill(.a)
                 }
             }
         }
-        .padding(14)
+        .padding(12)
         .containerBackground(for: .widget) {
-            ZStack {
-                MD3.surfaceContainer(scheme)
-                AuroraGlowCanvas(intensity: intensity, animate: false)
-                WidgetAuroraBorder(intensity: intensity, lineWidth: 1.5)
-            }
+            MD3.surface(scheme)
         }
     }
 
-    private func widgetPortTile(_ port: PortID) -> some View {
+    private func md3PortPill(_ port: PortID) -> some View {
         let t = entry.status.telemetry(for: port)
         let countdown = entry.status.countdownMinutes(for: port)
-        return Button(intent: TogglePortIntent(port: port, turnOn: !t.enabled, serverURL: entry.serverURL)) {
+
+        let bg: Color = {
+            if !t.enabled { return MD3.surfaceContainerLow(scheme) }
+            return t.active ? MD3.secondaryContainer(scheme) : MD3.surfaceContainerHigh(scheme)
+        }()
+        let fg: Color = t.active ? MD3.onSecondaryContainer(scheme) : MD3.onSurface(scheme)
+        let sub: Color = t.active ? MD3.onSecondaryContainer(scheme).opacity(0.78) : MD3.onSurfaceVariant(scheme)
+
+        return Button(intent: TogglePortIntent(port: port, turnOn: !t.enabled, serverURL: entry.serverURL, apiKey: entry.apiKey)) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 4) {
                     Text(port.shortName)
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .foregroundStyle(t.active ? port.accentColor : MD3.secondaryText(scheme))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(fg)
                     Spacer()
                     Circle()
-                        .fill(t.enabled ? (t.active ? port.accentColor : MD3.mintLive.opacity(0.65)) : Color.gray.opacity(0.4))
+                        .fill(t.enabled ? (t.active ? MD3.primary(scheme) : MD3.tertiary(scheme)) : MD3.outlineVariant(scheme))
                         .frame(width: 6, height: 6)
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(formatPower(t.power))
-                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                        .font(.system(size: 17, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(t.active ? .primary : MD3.secondaryText(scheme))
+                        .foregroundStyle(fg)
                     Text("W")
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundStyle(MD3.secondaryText(scheme))
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(sub)
                 }
                 HStack(spacing: 4) {
                     Text(t.displayProtocol)
-                        .font(.system(size: 9, weight: .semibold, design: .rounded))
-                        .foregroundStyle(t.active ? port.accentColor : MD3.secondaryText(scheme))
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(sub)
                         .lineLimit(1)
                     if countdown > 0 {
-                        Text("⏱\(countdown)m")
-                            .font(.system(size: 8, weight: .bold, design: .rounded))
-                            .foregroundStyle(MD3.auroraViolet)
+                        Text("\(countdown)m")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(MD3.tertiary(scheme))
                             .lineLimit(1)
                     }
                 }
             }
-            .padding(.horizontal, 9)
+            .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(t.active ? port.accentColor.opacity(0.55) : MD3.hairline(scheme), lineWidth: 1)
-                    )
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(bg)
             )
         }
         .buttonStyle(.plain)
@@ -299,22 +300,22 @@ struct CuktechWidgetView: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
                 Image(systemName: "bolt.fill")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: 11, weight: .semibold))
                 Text("酷态科 10 Ultra")
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .font(.system(size: 12, weight: .semibold))
             }
-            Text(entry.isOnline ? "\(formatPower(entry.status.totalPower)) W · \(entry.status.activePorts.count)口充电" : "服务端离线")
-                .font(.system(size: 14, weight: .bold, design: .rounded))
+            Text(entry.isOnline ? "\(formatPower(entry.status.totalPower)) W · \(entry.status.activePorts.count)口供电" : "未连接")
+                .font(.system(size: 14, weight: .semibold))
                 .monospacedDigit()
             if let first = entry.status.activePorts.first {
                 let t = entry.status.telemetry(for: first)
                 Text("\(first.shortName) \(formatPower(t.power))W \(t.displayProtocol) · 今日 \(String(format: "%.1f", entry.todayWh))Wh")
-                    .font(.system(size: 10, design: .rounded))
+                    .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             } else {
                 Text("今日累计 \(String(format: "%.1f", entry.todayWh)) Wh")
-                    .font(.system(size: 10, design: .rounded))
+                    .font(.system(size: 10))
                     .foregroundStyle(.secondary)
             }
         }
@@ -326,16 +327,16 @@ struct CuktechWidgetView: View {
             Image(systemName: "bolt.fill")
         } currentValueLabel: {
             Text(entry.isOnline ? "\(Int(entry.status.totalPower.rounded()))" : "--")
-                .font(.system(size: 16, weight: .bold, design: .rounded))
+                .font(.system(size: 16, weight: .semibold))
                 .monospacedDigit()
         }
         .gaugeStyle(.accessoryCircularCapacity)
         .containerBackground(.fill.tertiary, for: .widget)
     }
 
-    private var dotColor: Color {
-        if !entry.isOnline { return .red }
-        return entry.status.connected ? MD3.mintLive : .orange
+    private var statusDotColor: Color {
+        if !entry.isOnline { return MD3.error(scheme) }
+        return entry.status.connected ? MD3.tertiary(scheme) : .orange
     }
 }
 
@@ -350,8 +351,8 @@ struct CuktechPowerWidget: Widget {
         ) { entry in
             CuktechWidgetView(entry: entry)
         }
-        .configurationDisplayName("酷态科实时功率")
-        .description("以 Google 流光风格查看总功率、四口状态并一键开关充电口。")
+        .configurationDisplayName("酷态科电控")
+        .description("Google Material 3 风格查看实时总功率、四口状态并一键开关。")
         .supportedFamilies([
             .systemSmall,
             .systemMedium,
